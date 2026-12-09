@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Davo Barber</title>
+<title>Davo Barber · Reserva tu corte</title>
+<meta name="description" content="Reserva tu corte de pelo en Davo Barber en un minuto: elige día y hora y recibe un aviso el día antes.">
+<meta name="theme-color" content="#C42031">
+<meta property="og:title" content="Davo Barber · Reserva tu corte">
+<meta property="og:description" content="Elige día y hora y reserva tu corte de pelo en un minuto.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23C42031'/%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle'%3E%E2%9C%82%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
@@ -179,6 +185,33 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 .confirm{display:grid;gap:8px;width:100%}
 .row.past{opacity:.7}
 .who .chip{margin-top:6px}
+
+/* ===== Añadidos: caja y planes ===== */
+.tabs.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs.four button{padding:9px 4px;font-size:14px}
+.subtabs{margin-top:14px}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 10px}
+.pnav p{margin:0;min-width:0;text-align:center;font-weight:700;font-size:16px}
+.pnav p::first-letter{text-transform:uppercase}
+.big{font-family:var(--f-display);font-weight:800;font-size:56px;line-height:1;font-variant-numeric:tabular-nums;margin:2px 0 6px}
+.big.neg{color:var(--red)}
+.big.pos{color:var(--ok)}
+.lbl{margin:0;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.cmp{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.cmp b{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.stat b{display:block;font-family:var(--f-display);font-size:28px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:13px;color:var(--muted)}
+.stat small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amt.neg{color:var(--red)}
+.amt.zero{color:var(--muted);font-weight:500}
+.plans{display:grid;gap:10px}
+.plan{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.plan .pp{font-family:var(--f-display);font-size:32px;font-weight:800;line-height:1;color:var(--red)}
+.plan .pp small{font-family:var(--f-body);font-size:13px;font-weight:600;color:var(--muted)}
+input[type="date"]{appearance:none;-webkit-appearance:none}
 </style>
 </head>
 <body>
@@ -192,7 +225,20 @@ a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--
 /* ========= AJUSTES: lo único que tienes que tocar ========= */
 var CONFIG={
   shop:'Davo Barber',
-  price:3,             /* precio del corte en euros */
+  price:3,             /* precio ACTUAL del corte en euros */
+  /* Cuando subas el precio, apunta aquí el precio viejo y el último día que valió,
+     para que la caja siga contando bien lo que ya cobraste. Ejemplo:
+     oldPrices:[{until:'2027-01-31',price:3}], */
+  oldPrices:[],
+  /* Planes mensuales (bonos). Están APAGADOS: cambia enabled a true cuando quieras venderlos.
+     Cada plan: id (corto, sin espacios), nombre, cortes al mes y precio al mes.
+     Antes de encenderlos, añade en Firebase las reglas de REGLAS-FIREBASE.md (colección "subs"). */
+  plans:{
+    enabled:false,
+    list:[
+      {id:'p2',name:'Plan 2 cortes',cuts:2,price:8}
+    ]
+  },
   horizonMonths:4,     /* mes actual + 4 meses más. Al empezar un mes nuevo se abre uno más. */
   cancelMinHours:2,    /* hasta cuántas horas antes de la cita se puede cancelar desde la web */
   firebase:{           /* datos de tu proyecto de Firebase */
@@ -217,7 +263,9 @@ var DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 var MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 var MS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 var DOWL=['L','M','X','J','V','S','D'];
-var PRICE=CONFIG.price+' €';
+function eur(n){n=Math.round((Number(n)||0)*100)/100;var a=Math.abs(n);return (n<0?'−':'')+(a%1?a.toFixed(2).replace('.',','):String(a))+' €'}
+var PRICE=eur(CONFIG.price);
+var PLANS_ON=!!(CONFIG.plans&&CONFIG.plans.enabled&&CONFIG.plans.list&&CONFIG.plans.list.length);
 
 function $(id){return document.getElementById(id)}
 function pad(n){return String(n).padStart(2,'0')}
@@ -235,6 +283,16 @@ function waLink(phone,msg){return 'https://wa.me/'+phone+'?text='+encodeURICompo
 function loadLocal(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
 function saveLocal(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function startOf(b){var d=parse(b.date);d.setHours(Math.floor(b.time/60),b.time%60,0,0);return d}
+function cap(s){s=String(s||'');return s.charAt(0).toUpperCase()+s.slice(1)}
+function monthKey(k){return String(k).slice(0,7)}
+function monthName(mk){var p=mk.split('-');return MONTHS[Number(p[1])-1]+' '+p[0]}
+/* precio que valía el corte el día k (tiene en cuenta los precios antiguos) */
+function priceOn(k){
+  var l=(CONFIG.oldPrices||[]).slice().sort(function(a,b){return a.until<b.until?-1:1});
+  for(var i=0;i<l.length;i++)if(k<=l[i].until)return Number(l[i].price)||0;
+  return CONFIG.price;
+}
+function planById(id){return (CONFIG.plans.list||[]).filter(function(p){return p.id===id})[0]||null}
 
 /* ================= capa de datos (Firebase) ================= */
 function makeDB(){
@@ -243,7 +301,8 @@ function makeDB(){
   if(!fb||!fb.initializeApp)return {error:'sdk'};
   try{if(!fb.apps.length)fb.initializeApp(cfg)}catch(e){return {error:'sdk'}}
   var fs=fb.firestore(), auth=fb.auth(), P=fb.auth.Auth.Persistence;
-  var slots=fs.collection('slots'), books=fs.collection('bookings');
+  var slots=fs.collection('slots'), books=fs.collection('bookings'), caja=fs.collection('caja'), subs=fs.collection('subs');
+  function now(){return fb.firestore.FieldValue.serverTimestamp()}
   function id(b){return b.date+'_'+b.time}
   function plain(u){return u?{uid:u.uid,email:u.email,displayName:u.displayName||''}:null}
   function list(s){var a=[];s.forEach(function(d){var v=d.data();v.id=d.id;a.push(v)});return a}
@@ -271,6 +330,17 @@ function makeDB(){
     markReminded:function(i){return books.doc(i).update({reminded:true})},
     block:function(l){var bt=fs.batch();l.forEach(function(b){bt.set(slots.doc(id(b)),{date:b.date,time:b.time,blocked:true})});return bt.commit()},
     release:function(ids){var bt=fs.batch();ids.forEach(function(i){bt.delete(slots.doc(i))});return bt.commit()},
+    /* caja: movimientos que apunta el barbero (cortes sin cita, propinas, otros ingresos, gastos, "no vino") */
+    watchCaja:function(from,ok,bad){return caja.where('date','>=',from).onSnapshot(function(s){ok(list(s))},bad)},
+    addCaja:function(e){e.createdAt=now();return caja.add(e)},
+    setCaja:function(i,e){e.createdAt=now();return caja.doc(i).set(e)},
+    delCaja:function(i){return caja.doc(i).delete()},
+    /* planes mensuales: un documento por cliente y mes (uid_AAAA-MM) */
+    watchSubs:function(fromMonth,ok,bad){return subs.where('month','>=',fromMonth).onSnapshot(function(s){ok(list(s))},bad)},
+    watchMySubs:function(uid,ok,bad){return subs.where('uid','==',uid).onSnapshot(function(s){ok(list(s))},bad)},
+    requestSub:function(d){d.createdAt=now();return subs.doc(d.uid+'_'+d.month).set(d)},
+    paySub:function(i,day){return subs.doc(i).update({status:'paid',paidOn:day})},
+    delSub:function(i){return subs.doc(i).delete()},
     register:function(name,email,pass,remember){
       return auth.setPersistence(remember?P.LOCAL:P.SESSION)
         .then(function(){return auth.createUserWithEmailAndPassword(email,pass)})
@@ -288,10 +358,11 @@ var DB=window.__DAVO_DB__||makeDB();
 
 /* ================= estado ================= */
 var cli=loadLocal(KEYC)||{};
-var S={slots:{},bookings:[],mine:[]};
+var S={slots:{},bookings:[],mine:[],hist:[],caja:[],subs:[],mySubs:[]};
 var ui={sel:null,time:null,month:null,name:cli.name||'',phone:cli.phone||'',step:'pick',view:'book',
         owner:false,user:null,isAdmin:null,ready:false,error:null,busy:false,authBusy:false,done:null,selInit:false,
-        cancelFor:null,confirm:null,rep:1,authMode:'login',authBack:'pick',mineReady:false,remember:true};
+        cancelFor:null,confirm:null,rep:1,authMode:'login',authBack:'pick',mineReady:false,remember:true,
+        atab:'agenda',cajaP:'month',cajaOff:0,histReady:false,histErr:false,cajaErr:false,cajaConfirm:null};
 function readHash(){ui.owner=location.hash==='#panel';ui.view=ui.owner?'admin':'book'}
 readHash();
 (function(){var n=new Date();ui.month={y:n.getFullYear(),m:n.getMonth()}})();
@@ -340,11 +411,29 @@ function plan(){
   return out;
 }
 
+/* ================= precios y planes del cliente ================= */
+function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function mySubFor(mk){return S.mySubs.filter(function(s){return s.month===mk})[0]||null}
+function myUsed(mk){return S.mine.filter(function(b){return monthKey(b.date)===mk}).length}
+/* lo que pagará el cliente por cada cita nueva: 0 si entra en su plan del mes */
+function priceList(keys){
+  var used={};
+  return keys.map(function(k){
+    var mk=monthKey(k), s=PLANS_ON&&ui.user?mySubFor(mk):null;
+    if(s&&s.status==='paid'){
+      if(used[mk]==null)used[mk]=myUsed(mk);
+      if(used[mk]<s.cuts){used[mk]++;return 0}
+    }
+    return priceOn(k);
+  });
+}
+function priceTxt(p){return p===0?'Incluida en tu plan':eur(p)}
+
 /* ================= mensajes e ics ================= */
 function firstName(b){return String(b.name||'').trim().split(/\s+/)[0]||''}
 function reminderMsg(b){
   var f=firstName(b);
-  return 'Hola'+(f?' '+f:'')+', te recuerdo que mañana '+longDay(b.date)+' a las '+hm(b.time)+' tienes cita para cortarte el pelo en '+CONFIG.shop+' ('+PRICE+'). ¡Hasta mañana!';
+  return 'Hola'+(f?' '+f:'')+', te recuerdo que mañana '+longDay(b.date)+' a las '+hm(b.time)+' tienes cita para cortarte el pelo en '+CONFIG.shop+' ('+eur(priceOn(b.date))+'). ¡Hasta mañana!';
 }
 function icsFile(list){
   var stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
@@ -352,7 +441,7 @@ function icsFile(list){
   list.forEach(function(x){
     var d=x.k.replace(/-/g,''), s=pad(Math.floor(x.t/60))+pad(x.t%60)+'00', e=x.t+STEP, en=pad(Math.floor(e/60))+pad(e%60)+'00';
     lines.push('BEGIN:VEVENT','UID:'+x.k+'-'+x.t+'@davobarber','DTSTAMP:'+stamp,'DTSTART:'+d+'T'+s,'DTEND:'+d+'T'+en,
-      'SUMMARY:Corte de pelo en '+CONFIG.shop,'DESCRIPTION:Precio: '+PRICE,'END:VEVENT');
+      'SUMMARY:Corte de pelo en '+CONFIG.shop,'DESCRIPTION:Precio: '+eur(priceOn(x.k)),'END:VEVENT');
   });
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
@@ -443,10 +532,47 @@ function slotsHtml(){
     }).join('')+'</div>';
   }).join('');
 }
+/* El horario que ven los clientes se saca de SCHEDULE: si cambias SCHEDULE, se actualiza solo. */
 function hoursHtml(){
-  return '<ul class="hours"><li><span>Martes a viernes</span><b>16:00 – 20:00</b></li>'+
-  '<li><span>Sábados</span><b>10:00 – 13:00 · 16:00 – 19:00</b></li>'+
-  '<li><span>Lunes y domingo</span><b>Cerrado</b></li></ul>';
+  var order=[1,2,3,4,5,6,0], groups=[], closed=[];
+  order.forEach(function(d,i){
+    var b=SCHEDULE[d]||[];
+    if(!b.length){closed.push(d);return}
+    var sig=JSON.stringify(b), g=groups[groups.length-1];
+    if(g&&g.sig===sig&&g.last===i-1){g.to=d;g.last=i}
+    else groups.push({sig:sig,from:d,to:d,last:i,b:b});
+  });
+  function many(d){return d===6?'sábados':d===0?'domingos':DAYS[d]}
+  var li=groups.map(function(g){
+    var lab=g.from===g.to?cap(many(g.from)):cap(DAYS[g.from])+' a '+DAYS[g.to];
+    return '<li><span>'+lab+'</span><b>'+g.b.map(function(x){return hm(x[0]*60)+' – '+hm(x[1]*60)}).join(' · ')+'</b></li>';
+  });
+  if(closed.length)li.push('<li><span>'+cap(closed.map(function(d){return DAYS[d]}).join(', ').replace(/, ([^,]*)$/,' y $1'))+'</span><b>Cerrado</b></li>');
+  return '<ul class="hours">'+li.join('')+'</ul>';
+}
+/* Planes mensuales (solo se ven si CONFIG.plans.enabled es true) */
+function plansHtml(){
+  if(!PLANS_ON)return '';
+  var mk=monthKey(key(new Date())), mine=ui.user?mySubFor(mk):null, body;
+  if(mine){
+    var p=planById(mine.plan), name=esc(p?p.name:'Plan');
+    if(mine.status==='paid'){
+      var left=Math.max(0,mine.cuts-myUsed(mk));
+      body='<div class="card"><p class="empty" style="color:var(--ink)"><b>'+name+'</b> activo en '+esc(MONTHS[new Date().getMonth()])+'.</p>'+
+        '<p class="note">Te '+(left===1?'queda':'quedan')+' <b>'+plural(left,'corte','cortes')+'</b> incluidos este mes. Reserva como siempre y se descuentan solos.</p></div>';
+    }else{
+      body='<div class="card"><p class="empty" style="color:var(--ink)">Has pedido el <b>'+name+'</b> ('+eur(mine.price)+').</p>'+
+        '<p class="note">Págalo en la barbería y lo activo. Hasta entonces, las citas se cobran a precio normal.</p></div>';
+    }
+  }else{
+    body='<div class="plans">'+CONFIG.plans.list.map(function(p){
+      var save=p.cuts*CONFIG.price-p.price;
+      return '<div class="card plan"><div class="who"><b>'+esc(p.name)+'</b><small>'+plural(p.cuts,'corte','cortes')+' al mes'+(save>0?' · ahorras '+eur(save):'')+'</small></div>'+
+        '<div class="pp">'+eur(p.price)+'<small> /mes</small></div>'+
+        '<button type="button" class="btn block" data-act="sub" data-id="'+esc(p.id)+'">'+(ui.user?'Lo quiero':'Entra para pedirlo')+'</button></div>';
+    }).join('')+'</div><p class="note">El plan vale para el mes en curso y se paga en la barbería.</p>';
+  }
+  return '<h2>Planes mensuales</h2>'+body;
 }
 function dataHtml(){
   if(!ui.user){
@@ -472,7 +598,8 @@ function bookHtml(){
   '<div id="z-banner">'+bannerHtml()+'</div>'+
   '<h2>1 · Día</h2><div id="z-cal">'+calHtml()+'</div>'+
   '<div id="z-slots">'+slotsHtml()+'</div>'+
-  '<div id="z-data">'+dataHtml()+'</div>';
+  '<div id="z-data">'+dataHtml()+'</div>'+
+  '<div id="z-plans">'+plansHtml()+'</div>';
 }
 function pickBar(){
   return '<div class="cta-bar"><div class="cta-in"><p class="sum" id="cta-sum"></p>'+
@@ -482,7 +609,7 @@ function ctaInfo(){
   if(DB.error)return {ok:false,why:'Reservas no disponibles ahora mismo.'};
   if(!ui.ready)return {ok:false,why:'Cargando huecos…'};
   if(!ui.sel||ui.time==null)return {ok:false,why:'Elige día y hora.'};
-  var sum='<b>'+esc(shortDay(ui.sel))+'</b> · '+hm(ui.time)+'–'+hm(ui.time+STEP)+' · '+PRICE;
+  var sum='<b>'+esc(shortDay(ui.sel))+'</b> · '+hm(ui.time)+'–'+hm(ui.time+STEP)+' · '+(ui.user?priceTxt(priceList([ui.sel])[0]):eur(priceOn(ui.sel)));
   if(!ui.user)return {ok:true,guest:true,why:sum+' · entra para reservar'};
   var nm=ui.name.trim(), ph=digits(ui.phone);
   if(nm.length<2)return {ok:false,why:sum+' · falta tu nombre'};
@@ -507,7 +634,7 @@ function repInner(){
   if(ui.rep===1)return '';
   var p=plan(), good=p.filter(function(x){return x.ok}), bad=p.filter(function(x){return !x.ok});
   var wd=DAYS[parse(ui.sel).getDay()];
-  var h='<p class="note"><b>'+plural(good.length,'cita','citas')+'</b> · todos los '+wd+' a las '+hm(ui.time)+' · '+(good.length*CONFIG.price)+' € en total.</p>';
+  var h='<p class="note"><b>'+plural(good.length,'cita','citas')+'</b> · todos los '+wd+' a las '+hm(ui.time)+' · '+eur(sum(priceList(good.map(function(x){return x.k}))))+' en total.</p>';
   if(bad.length)h+='<p class="note">No están libres y se saltan: '+bad.map(function(x){return esc(shortDay(x.k))}).join(', ')+'.</p>';
   h+='<p class="note">Puedes cancelar una cita o toda la serie desde Mis citas.</p>';
   return h;
@@ -522,15 +649,15 @@ function reviewHtml(){
   '<div><dt>Servicio</dt><dd>Corte de pelo · '+STEP+' min</dd></div>'+
   '<div><dt>Nombre</dt><dd>'+esc(ui.name.trim())+'</dd></div>'+
   '<div><dt>Correo</dt><dd>'+esc(ui.user.email)+'</dd></div>'+
-  '<div class="total"><dt>Precio</dt><dd>'+PRICE+'</dd></div></dl></div>'+
+  '<div class="total"><dt>Precio</dt><dd>'+priceTxt(priceList([ui.sel])[0])+'</dd></div></dl></div>'+
   '<h2>¿Quieres repetirla?</h2>'+
   '<div class="card"><div class="field" style="margin-bottom:0"><label for="f-rep">Repetición</label><select id="f-rep">'+repOptions()+'</select></div><div id="z-rep">'+repInner()+'</div></div>'+
   '<p class="note">Al confirmar, el hueco queda reservado para ti y nadie más lo puede coger. Pagas el corte en la barbería. Te mando un correo 24 horas antes de cada cita.</p>'+
   '<div class="stack"><button type="button" class="ghost block" data-act="back">Cambiar día, hora o datos</button></div>';
 }
 function reviewBar(){
-  var n=plan().filter(function(x){return x.ok}).length;
-  return '<div class="cta-bar"><div class="cta-in"><p class="sum"><b>'+esc(shortDay(ui.sel))+'</b> · '+hm(ui.time)+' · '+(n>1?plural(n,'cita','citas')+' · '+(n*CONFIG.price)+' €':PRICE)+'</p>'+
+  var ks=plan().filter(function(x){return x.ok}).map(function(x){return x.k}), n=ks.length, pl=priceList(ks);
+  return '<div class="cta-bar"><div class="cta-in"><p class="sum"><b>'+esc(shortDay(ui.sel))+'</b> · '+hm(ui.time)+' · '+(n>1?plural(n,'cita','citas')+' · '+eur(sum(pl)):priceTxt(pl[0]))+'</p>'+
   '<button type="button" class="cta" data-act="book"'+(ui.busy?' aria-disabled="true"':'')+'>'+(ui.busy?'Reservando…':'Confirmar cita')+'</button></div></div>';
 }
 function doneHtml(){
@@ -567,7 +694,7 @@ function mineRow(b,past){
       acts='<p class="note" style="margin:0">Falta menos de '+CONFIG.cancelMinHours+' h: ya no se puede cancelar desde la web.</p>';
     }
   }
-  return '<div class="row'+(past?' past':'')+'"><div class="who"><b>'+hm(b.time)+'</b>'+esc(longDay(b.date))+'<small>'+PRICE+'</small>'+s+'</div>'+acts+'</div>';
+  return '<div class="row'+(past?' past':'')+'"><div class="who"><b>'+hm(b.time)+'</b>'+esc(longDay(b.date))+'<small>'+eur(priceOn(b.date))+'</small>'+s+'</div>'+acts+'</div>';
 }
 function mineInner(){
   if(!ui.user){
@@ -599,14 +726,42 @@ function timeOptions(k,withAll){
   }).join('');
 }
 function byTime(a,b){return a.date<b.date?-1:a.date>b.date?1:a.time-b.time}
+function nowMin(){var n=new Date();return n.getHours()*60+n.getMinutes()}
+function histFrom(){return (new Date().getFullYear()-1)+'-01-01'}
+/* planes pagados por cliente y mes */
+function paidSubs(){var m={};S.subs.forEach(function(s){if(s.status==='paid')m[s.uid+'_'+s.month]=s});return m}
+/* citas que van incluidas en un plan: las primeras N del mes de cada cliente con plan pagado */
+function coverage(){
+  var subs=paidSubs(), cnt={}, cov={};
+  if(!PLANS_ON&&!S.subs.length)return cov;
+  S.hist.slice().sort(byTime).forEach(function(b){
+    if(!b.uid)return;
+    var k=b.uid+'_'+monthKey(b.date), s=subs[k];
+    if(!s)return;
+    cnt[k]=cnt[k]||0;
+    if(cnt[k]<s.cuts){cnt[k]++;cov[b.id]=true}
+  });
+  return cov;
+}
+/* citas marcadas como "no vino": id de la cita -> id del apunte en caja */
+function noshows(){var m={};S.caja.forEach(function(e){if(e.type==='noshow'&&e.bookingId)m[e.bookingId]=e.id});return m}
+function noshowBtn(b,ns){
+  if(startOf(b).getTime()>Date.now())return '';
+  return ns[b.id]
+    ?'<button type="button" class="ghost" data-act="noshow-undo" data-id="'+esc(ns[b.id])+'">Sí vino</button>'
+    :'<button type="button" class="ghost" data-act="noshow" data-id="'+esc(b.id)+'">No vino</button>';
+}
 function adminTop(){
-  var tk=key(new Date()), tm=key(addDays(new Date(),1));
+  var tk=key(new Date()), tm=key(addDays(new Date(),1)), ns=noshows(), cov=coverage();
   var today=S.bookings.filter(function(b){return b.date===tk}).sort(byTime);
   var tomorrow=S.bookings.filter(function(b){return b.date===tm}).sort(byTime);
   var todayRows=today.length?today.map(function(b){
-    return '<div class="row"><div class="who"><b>'+hm(b.time)+'</b>'+esc(b.name)+'<small>'+esc(b.phone||b.email||'Sin contacto')+'</small></div></div>';
+    var tag=ns[b.id]?'<span class="chip warn">No vino</span>':cov[b.id]?'<span class="chip ok">Plan</span>':'';
+    var btn=noshowBtn(b,ns);
+    return '<div class="row"><div class="who"><b>'+hm(b.time)+'</b>'+esc(b.name)+'<small>'+esc(b.phone||b.email||'Sin contacto')+'</small>'+tag+'</div>'+(btn?'<div class="acts">'+btn+'</div>':'')+'</div>';
   }).join(''):'<p class="empty">Hoy no tienes citas.</p>';
-  var money=today.length?'<span>'+plural(today.length,'cita','citas')+' · '+(today.length*CONFIG.price)+' €</span>':'';
+  var todayMoney=sum(today.map(function(b){return ns[b.id]||cov[b.id]?0:priceOn(b.date)}));
+  var money=today.length?'<span>'+plural(today.length,'cita','citas')+' · '+eur(todayMoney)+'</span>':'';
   var rem=tomorrow.length?tomorrow.map(function(b){
     var p=normPhone(b.phone);
     var tag=b.email?(b.emailed?'<span class="chip ok">Correo enviado</span>':'<span class="chip">Correo automático</span>'):'<span class="chip warn">Sin correo</span>';
@@ -659,14 +814,190 @@ function adminLists(){
   return '<h2>Próximas citas</h2><div class="card">'+list+'</div>'+
     '<h2>Huecos bloqueados</h2><div class="card">'+blocked+'</div>';
 }
+function adminPlans(){
+  if(!PLANS_ON)return '';
+  var mk=monthKey(key(new Date()));
+  var pend=S.subs.filter(function(s){return s.status!=='paid'&&s.month>=mk}).sort(function(a,b){return a.month<b.month?-1:1});
+  var act=S.subs.filter(function(s){return s.status==='paid'&&s.month===mk});
+  var pendRows=pend.length?pend.map(function(s){
+    var p=planById(s.plan);
+    return '<div class="row"><div class="who"><b>'+esc(s.name||s.email)+'</b><small>'+esc(p?p.name:'Plan')+' · '+esc(monthName(s.month))+' · '+eur(s.price)+'</small><small>'+esc(s.email||'')+'</small></div>'+
+      '<div class="acts"><button type="button" class="btn sm" data-act="subpay" data-id="'+esc(s.id)+'">Cobrado</button>'+
+      '<button type="button" class="ghost danger" data-act="subdel" data-id="'+esc(s.id)+'">Quitar</button></div></div>';
+  }).join(''):'<p class="empty">No hay planes pendientes de cobrar.</p>';
+  var actRows=act.length?act.map(function(s){
+    var used=S.hist.filter(function(b){return b.uid===s.uid&&monthKey(b.date)===s.month}).length;
+    var p=planById(s.plan);
+    return '<div class="row"><div class="who"><b>'+esc(s.name||s.email)+'</b><small>'+esc(p?p.name:'Plan')+' · lleva '+Math.min(used,s.cuts)+' de '+s.cuts+' cortes</small></div></div>';
+  }).join(''):'<p class="empty">Nadie tiene plan activo este mes.</p>';
+  return '<h2>Planes por cobrar</h2><div class="card">'+pendRows+'</div>'+
+    '<h2>Planes activos · '+esc(MONTHS[new Date().getMonth()])+'</h2><div class="card">'+actRows+'</div>';
+}
+function agendaHtml(){
+  return '<div id="z-a">'+adminTop()+'</div>'+
+  '<div id="z-p">'+adminPlans()+'</div>'+
+  adminForms()+
+  '<div id="z-b">'+adminLists()+'</div>';
+}
+
+/* ================= caja ================= */
+var CAJA_TYPES={corte:'Corte sin cita',propina:'Propina',extra:'Otro ingreso',gasto:'Gasto'};
+function periodRange(p,off){
+  var n=new Date();n.setHours(0,0,0,0);
+  var a,b,label;
+  if(p==='day'){a=addDays(n,off);b=a;label=off===0?'Hoy':off===-1?'Ayer':longDay(key(a))}
+  else if(p==='week'){
+    a=addDays(n,-((n.getDay()+6)%7)+7*off);b=addDays(a,6);
+    label=off===0?'Esta semana':off===-1?'Semana pasada':'Semana del '+a.getDate()+' '+MS[a.getMonth()]+' al '+b.getDate()+' '+MS[b.getMonth()];
+  }
+  else if(p==='month'){a=new Date(n.getFullYear(),n.getMonth()+off,1);b=new Date(a.getFullYear(),a.getMonth()+1,0);label=MONTHS[a.getMonth()]+' '+a.getFullYear()}
+  else{a=new Date(n.getFullYear()+off,0,1);b=new Date(a.getFullYear(),11,31);label='Año '+a.getFullYear()}
+  return {from:key(a),to:key(b),label:label};
+}
+function cajaStats(from,to){
+  var now=Date.now(), cov=coverage(), ns=noshows();
+  var st={cuts:0,cutsMoney:0,planCuts:0,walk:0,tips:0,extra:0,plans:0,spent:0,noshow:0,pend:0,pendMoney:0,items:[],days:{}};
+  S.hist.forEach(function(b){
+    if(b.date<from||b.date>to)return;
+    if(startOf(b).getTime()>now){st.pend++;if(!cov[b.id])st.pendMoney+=priceOn(b.date);return}
+    if(ns[b.id]){st.noshow++;st.items.push({k:b.date,t:b.time,kind:'noshow',b:b,cid:ns[b.id]});return}
+    var pr=cov[b.id]?0:priceOn(b.date);
+    st.cuts++;if(cov[b.id])st.planCuts++;st.cutsMoney+=pr;st.days[b.date]=1;
+    st.items.push({k:b.date,t:b.time,kind:'cita',b:b,amount:pr,plan:!!cov[b.id]});
+  });
+  S.caja.forEach(function(e){
+    if(e.type==='noshow'||e.date<from||e.date>to)return;
+    var a=Number(e.amount)||0;
+    if(e.type==='corte'){st.cuts++;st.walk++;st.cutsMoney+=a;st.days[e.date]=1}
+    else if(e.type==='propina')st.tips+=a;
+    else if(e.type==='gasto')st.spent+=a;
+    else st.extra+=a;
+    st.items.push({k:e.date,t:Number(e.time)||0,kind:'mov',e:e});
+  });
+  S.subs.forEach(function(s){
+    if(s.status!=='paid'||!s.paidOn||s.paidOn<from||s.paidOn>to)return;
+    st.plans+=Number(s.price)||0;
+    st.items.push({k:s.paidOn,t:0,kind:'plan',s:s});
+  });
+  st.income=st.cutsMoney+st.tips+st.extra+st.plans;
+  st.net=st.income-st.spent;
+  st.nDays=Object.keys(st.days).length;
+  return st;
+}
+function stat(label,val,extra){return '<div class="stat"><span>'+label+'</span><b>'+val+'</b>'+(extra?'<small>'+extra+'</small>':'')+'</div>'}
+function cajaTop(){
+  var periods=[['day','Día'],['week','Semana'],['month','Mes'],['year','Año']];
+  var h='<div class="tabs four" role="group" aria-label="Periodo">'+periods.map(function(p){
+    return '<button type="button" data-cp="'+p[0]+'" aria-pressed="'+(ui.cajaP===p[0])+'">'+p[1]+'</button>';
+  }).join('')+'</div>';
+  if(ui.histErr)return h+'<div class="banner">No se pudo cargar el historial de citas. Revisa tu conexión y recarga la página.</div>';
+  if(!ui.histReady)return h+'<p class="hint">Cargando caja…</p>';
+  var r=periodRange(ui.cajaP,ui.cajaOff), pr=periodRange(ui.cajaP,ui.cajaOff-1), canPrev=pr.to>=histFrom();
+  h+='<div class="pnav"><button type="button" class="nav" data-cnav="-1" aria-label="Periodo anterior"'+(canPrev?'':' disabled')+'>‹</button>'+
+    '<p aria-live="polite">'+esc(r.label)+'</p>'+
+    '<button type="button" class="nav" data-cnav="1" aria-label="Periodo siguiente"'+(ui.cajaOff>=0?' disabled':'')+'>›</button></div>';
+  if(ui.cajaErr)h+='<div class="banner" style="margin:0 0 10px">Los cortes con cita se cuentan solos, pero para apuntar propinas, gastos o “no vino” falta activar la colección <b>caja</b> en Firebase (mira REGLAS-FIREBASE.md).</div>';
+  var st=cajaStats(r.from,r.to);
+  h+='<div class="card"><p class="lbl">Ganado</p><p class="big '+(st.net<0?'neg':st.net>0?'pos':'')+'">'+eur(st.net)+'</p>'+
+    '<p class="note" style="margin:0">Ingresos '+eur(st.income)+(st.spent?' · Gastos −'+eur(st.spent):'')+'</p>';
+  if(st.pend&&ui.cajaOff===0)h+='<p class="cmp">Faltan <b>'+plural(st.pend,'cita','citas')+'</b>: si vienen todas, <b>+'+eur(st.pendMoney)+'</b> más.</p>';
+  if(canPrev){
+    /* si el periodo aún no ha terminado, se compara con el anterior hasta el mismo punto (p. ej. del 1 al 9) */
+    var prTo=pr.to, partial=ui.cajaOff===0&&ui.cajaP!=='day';
+    if(partial){
+      var elapsed=Math.round((new Date().setHours(0,0,0,0)-parse(r.from).getTime())/86400000);
+      if(ui.cajaP==='month'||ui.cajaP==='year'){var pf=parse(pr.from);pf.setDate(1);
+        var t=ui.cajaP==='month'?new Date(pf.getFullYear(),pf.getMonth(),new Date().getDate()):new Date(pf.getFullYear(),new Date().getMonth(),new Date().getDate());
+        prTo=key(t)<pr.to?key(t):pr.to}
+      else prTo=key(addDays(parse(pr.from),elapsed));
+    }
+    var ps=cajaStats(pr.from,prTo), diff=st.net-ps.net;
+    var prevTxt=partial
+      ?{week:'a estas alturas de la semana pasada',month:'a estas alturas del mes pasado',year:'a estas alturas del año pasado'}[ui.cajaP]
+      :{day:'el día anterior',week:'la semana anterior',month:'el mes anterior',year:'el año anterior'}[ui.cajaP];
+    h+='<p class="cmp">'+(diff>0?'<b>+'+eur(diff)+'</b> más que ':diff<0?'<b>'+eur(-diff)+'</b> menos que ':'Igual que ')+prevTxt+' ('+eur(ps.net)+').</p>';
+  }
+  h+='</div>';
+  var cutsExtra=[st.walk?st.walk+' sin cita':'',st.planCuts?st.planCuts+' con plan':''].filter(Boolean).join(' · ');
+  h+='<div class="stats">'+
+    stat('Cortes',st.cuts,cutsExtra)+
+    stat('Por cortes',eur(st.cutsMoney))+
+    stat('Propinas',eur(st.tips))+
+    stat('Otros ingresos',eur(st.extra))+
+    (PLANS_ON||st.plans?stat('Planes vendidos',eur(st.plans)):'')+
+    stat('Gastos',st.spent?'−'+eur(st.spent):eur(0))+
+    stat('No vinieron',st.noshow,st.noshow?'−'+eur(sum(st.items.filter(function(i){return i.kind==='noshow'}).map(function(i){return priceOn(i.k)})))+' perdidos':'')+
+    (ui.cajaP!=='day'?stat('Media por día',st.nDays?eur(st.net/st.nDays):'—',st.nDays?plural(st.nDays,'día trabajado','días trabajados'):''):'')+
+    '</div>';
+  if(ui.cajaP==='year'){
+    var y=Number(r.from.slice(0,4)), tm=monthKey(key(new Date())), rows='';
+    for(var m=0;m<12;m++){
+      var mk=y+'-'+pad(m+1);
+      if(mk>tm)break;
+      var ms=cajaStats(mk+'-01',key(new Date(y,m+1,0)));
+      rows='<div class="row"><div class="who">'+cap(MONTHS[m])+'<small>'+plural(ms.cuts,'corte','cortes')+'</small></div><span class="amt'+(ms.net<0?' neg':ms.net===0?' zero':'')+'">'+eur(ms.net)+'</span></div>'+rows;
+    }
+    h+='<h2>Por meses</h2><div class="card">'+(rows||'<p class="empty">Sin datos.</p>')+'</div>';
+  }
+  return h;
+}
+function cajaForm(){
+  var tk=key(new Date());
+  return '<h2>Apuntar en caja</h2><div class="card">'+
+    '<button type="button" class="btn block" data-act="walkin">+1 corte sin cita · '+PRICE+'</button>'+
+    '<p class="note" style="margin:12px 0">Para propinas, ventas (cera, champú…) o gastos (cuchillas, productos, alquiler…).</p>'+
+    '<div class="two"><div class="field"><label for="c-type">Tipo</label><select id="c-type">'+
+      '<option value="propina">Propina</option><option value="extra">Otro ingreso</option><option value="gasto">Gasto</option><option value="corte">Corte sin cita</option></select></div>'+
+    '<div class="field"><label for="c-amount">Importe (€)</label><input id="c-amount" type="text" inputmode="decimal" maxlength="8" placeholder="0"></div></div>'+
+    '<div class="field"><label for="c-note">Nota (opcional)</label><input id="c-note" type="text" maxlength="80" placeholder="Ej.: cera, cuchillas…"></div>'+
+    '<div class="field"><label for="c-date">Día</label><input id="c-date" type="date" value="'+tk+'" max="'+tk+'" min="'+histFrom()+'"></div>'+
+    '<button type="button" class="ghost block" style="min-height:48px" data-act="cadd">Apuntar</button></div>';
+}
+function cajaList(){
+  if(!ui.histReady)return '';
+  var r=periodRange(ui.cajaP,ui.cajaOff), st=cajaStats(r.from,r.to);
+  var items=st.items.sort(function(a,b){return a.k<b.k?1:a.k>b.k?-1:b.t-a.t});
+  if(!items.length)return '<h2>Movimientos</h2><div class="card"><p class="empty">No hay nada apuntado en este periodo.</p></div>';
+  var MAX=60, last='', h='';
+  items.slice(0,MAX).forEach(function(i){
+    if(i.k!==last){h+='<p class="dayh">'+esc(longDay(i.k))+'</p>';last=i.k}
+    var who,amt,acts='';
+    if(i.kind==='cita'){
+      who='<b>'+hm(i.b.time)+'</b>'+esc(i.b.name)+'<small>Cita'+(i.plan?' · incluida en plan':'')+'</small>';
+      amt='<span class="amt'+(i.amount?'':' zero')+'">'+(i.plan?'Plan':eur(i.amount))+'</span>';
+      acts='<button type="button" class="ghost" data-act="noshow" data-id="'+esc(i.b.id)+'">No vino</button>';
+    }else if(i.kind==='noshow'){
+      who='<b>'+hm(i.b.time)+'</b>'+esc(i.b.name)+'<span class="chip warn">No vino</span>';
+      amt='<span class="amt zero">0 €</span>';
+      acts='<button type="button" class="ghost" data-act="noshow-undo" data-id="'+esc(i.cid)+'">Sí vino</button>';
+    }else if(i.kind==='plan'){
+      var p=planById(i.s.plan);
+      who=esc(i.s.name||i.s.email)+'<small>'+esc(p?p.name:'Plan')+' · '+esc(monthName(i.s.month))+'</small>';
+      amt='<span class="amt">'+eur(i.s.price)+'</span>';
+    }else{
+      var e=i.e, neg=e.type==='gasto', ask=ui.cajaConfirm===e.id;
+      who=esc(CAJA_TYPES[e.type]||'Movimiento')+(e.note?'<small>'+esc(e.note)+'</small>':'');
+      amt='<span class="amt'+(neg?' neg':'')+'">'+(neg?'−':'+')+eur(e.amount)+'</span>';
+      acts='<button type="button" class="ghost danger" data-act="'+(ask?'cdel-yes':'cdel')+'" data-id="'+esc(e.id)+'">'+(ask?'¿Borrar?':'Borrar')+'</button>';
+    }
+    h+='<div class="row"><div class="who">'+who+'</div>'+amt+(acts?'<div class="acts">'+acts+'</div>':'')+'</div>';
+  });
+  if(items.length>MAX)h+='<p class="note">Se muestran los últimos '+MAX+' de '+items.length+' movimientos.</p>';
+  return '<h2>Movimientos</h2><div class="card">'+h+'</div>';
+}
+function cajaHtml(){
+  return '<div id="z-c1">'+cajaTop()+'</div>'+cajaForm()+'<div id="z-c2">'+cajaList()+'</div>';
+}
+
 function adminHtml(){
   return ''+
   '<div class="pole"></div>'+
   '<header class="top"><p class="kicker">Panel del barbero</p><h1>'+esc(CONFIG.shop)+'</h1></header>'+
   '<div id="z-banner">'+bannerHtml()+'</div>'+
-  '<div id="z-a">'+adminTop()+'</div>'+
-  adminForms()+
-  '<div id="z-b">'+adminLists()+'</div>'+
+  '<div class="tabs subtabs" role="group" aria-label="Sección del panel">'+
+    '<button type="button" data-atab="agenda" aria-pressed="'+(ui.atab==='agenda')+'">Agenda</button>'+
+    '<button type="button" data-atab="caja" aria-pressed="'+(ui.atab==='caja')+'">Caja</button></div>'+
+  (ui.atab==='caja'?cajaHtml():agendaHtml())+
   '<div class="stack"><button type="button" class="ghost block" data-act="logout">Cerrar sesión</button></div>';
 }
 function adminScreen(){
@@ -704,7 +1035,10 @@ function refreshData(){
     if(ui.user&&ui.isAdmin===true){
       if((z=$('z-banner')))z.innerHTML=bannerHtml();
       if((z=$('z-a')))z.innerHTML=adminTop();
+      if((z=$('z-p')))z.innerHTML=adminPlans();
       if((z=$('z-b')))z.innerHTML=adminLists();
+      if((z=$('z-c1')))z.innerHTML=cajaTop();
+      if((z=$('z-c2')))z.innerHTML=cajaList();
     }
     return;
   }
@@ -718,6 +1052,7 @@ function refreshData(){
     if((z=$('z-banner')))z.innerHTML=bannerHtml();
     if((z=$('z-cal')))z.innerHTML=calHtml();
     if((z=$('z-slots')))z.innerHTML=slotsHtml();
+    if((z=$('z-plans')))z.innerHTML=plansHtml();
     updateCta();
   }else if(ui.step==='review'){
     if((z=$('z-rep')))z.innerHTML=repInner();
@@ -732,23 +1067,39 @@ function go(step){ui.step=step;render();window.scrollTo(0,0)}
 function openAuth(mode,back){ui.authMode=mode||'login';ui.authBack=back||'pick';go('auth')}
 
 /* ================= conexión con la base de datos ================= */
-var unsubBookings=null, unsubMine=null;
-function stopBookings(){if(typeof unsubBookings==='function')unsubBookings();unsubBookings=null;S.bookings=[]}
+var unsubBookings=null, unsubMine=null, unsubMySubs=null, adminSubs=[];
+function stopAdminExtras(){
+  adminSubs.forEach(function(f){if(typeof f==='function')f()});adminSubs=[];
+  S.hist=[];S.caja=[];S.subs=[];ui.histReady=false;ui.histErr=false;ui.cajaErr=false;
+}
+/* datos que solo necesita el barbero: historial de citas (para la caja), apuntes de caja y planes */
+function startAdminExtras(){
+  stopAdminExtras();
+  var f=histFrom();
+  adminSubs.push(DB.watchBookings(f,function(a){S.hist=a;ui.histReady=true;ui.histErr=false;refreshData()},function(){ui.histErr=true;refreshData()}));
+  adminSubs.push(DB.watchCaja(f,function(a){S.caja=a;ui.cajaErr=false;refreshData()},function(){ui.cajaErr=true;refreshData()}));
+  if(PLANS_ON)adminSubs.push(DB.watchSubs(monthKey(f),function(a){S.subs=a;refreshData()},function(){}));
+}
+function stopBookings(){if(typeof unsubBookings==='function')unsubBookings();unsubBookings=null;S.bookings=[];stopAdminExtras()}
 function startBookings(){
   stopBookings();
   unsubBookings=DB.watchBookings(key(new Date()),function(a){
     var first=ui.isAdmin!==true;
     S.bookings=a;ui.isAdmin=true;
-    if(first)render();else refreshData();
+    if(first){startAdminExtras();render()}else refreshData();
   },function(){
     if(!ui.user)return;
     ui.isAdmin=false;render();
   });
 }
-function stopMine(){if(typeof unsubMine==='function')unsubMine();unsubMine=null;S.mine=[];ui.mineReady=false}
+function stopMine(){
+  if(typeof unsubMine==='function')unsubMine();unsubMine=null;S.mine=[];ui.mineReady=false;
+  if(typeof unsubMySubs==='function')unsubMySubs();unsubMySubs=null;S.mySubs=[];
+}
 function startMine(uid){
   stopMine();
   unsubMine=DB.watchMine(uid,function(a){S.mine=a;ui.mineReady=true;refreshData()},function(){ui.error='No se pudieron cargar tus citas. Revisa tu conexión.';refreshData()});
+  if(PLANS_ON)unsubMySubs=DB.watchMySubs(uid,function(a){S.mySubs=a;refreshData()},function(){});
 }
 if(!DB.error){
   DB.watchSlots(key(new Date()),function(o){
@@ -777,8 +1128,11 @@ function newSeries(){return 's'+Date.now().toString(36)+Math.random().toString(3
 
 /* ================= eventos ================= */
 app.addEventListener('click',function(e){
-  var t=e.target.closest('[data-day],[data-time],[data-nav],[data-view],[data-act]');
+  var t=e.target.closest('[data-day],[data-time],[data-nav],[data-view],[data-act],[data-atab],[data-cp],[data-cnav]');
   if(!t)return;
+  if(t.dataset.atab){ui.atab=t.dataset.atab;ui.confirm=null;ui.cajaConfirm=null;render();return}
+  if(t.dataset.cp){ui.cajaP=t.dataset.cp;ui.cajaOff=0;ui.cajaConfirm=null;refreshData();return}
+  if(t.dataset.cnav){ui.cajaOff=Math.min(0,ui.cajaOff+Number(t.dataset.cnav));ui.cajaConfirm=null;refreshData();return}
   if(t.dataset.day){
     ui.sel=t.dataset.day;
     if(ui.time!=null&&freeSlots(parse(ui.sel)).indexOf(ui.time)<0)ui.time=null;
@@ -863,7 +1217,45 @@ app.addEventListener('click',function(e){
   }
   if(act==='acancel'){ui.confirm=id;refreshData();return}
   if(act==='acancel-yes'){ui.confirm=null;run(DB.cancelMany([id]),'Cita cancelada.');return}
+  /* ---- caja ---- */
+  if(act==='noshow'){
+    var nb=S.hist.filter(function(x){return x.id===id})[0]||S.bookings.filter(function(x){return x.id===id})[0];
+    if(!nb)return;
+    run(DB.setCaja('ns_'+id,{type:'noshow',bookingId:id,date:nb.date,time:nb.time,amount:0}),'Apuntado: '+firstName(nb)+' no vino.',cajaFail());
+    return;
+  }
+  if(act==='noshow-undo'){run(DB.delCaja(id),'Hecho: cuenta como que vino.',cajaFail());return}
+  if(act==='walkin'){
+    var wk=key(new Date());
+    run(DB.addCaja({type:'corte',date:wk,time:nowMin(),amount:priceOn(wk),note:''}),'Corte apuntado: +'+eur(priceOn(wk))+'.',cajaFail());
+    return;
+  }
+  if(act==='cadd'){
+    var ct=$('c-type').value, ca=Number(String($('c-amount').value).replace(',','.').replace(/[^\d.]/g,''));
+    var cn=$('c-note').value.trim(), cd=$('c-date').value||key(new Date());
+    if(!(ca>0)){toast('Escribe un importe mayor que 0.');$('c-amount').focus();return}
+    if(ca>100000){toast('Ese importe parece demasiado grande.');return}
+    if(cd>key(new Date())||cd<histFrom()){toast('Elige un día entre '+shortDay(histFrom())+' y hoy.');return}
+    run(DB.addCaja({type:ct,date:cd,time:cd===key(new Date())?nowMin():0,amount:Math.round(ca*100)/100,note:cn}),'Apuntado en caja.',cajaFail()).then(function(ok){
+      if(ok){$('c-amount').value='';$('c-note').value=''}
+    });
+    return;
+  }
+  if(act==='cdel'){ui.cajaConfirm=id;refreshData();return}
+  if(act==='cdel-yes'){ui.cajaConfirm=null;run(DB.delCaja(id),'Borrado.',cajaFail());return}
+  /* ---- planes ---- */
+  if(act==='sub'){
+    if(!ui.user){openAuth('login','pick');return}
+    var sp=planById(id), smk=monthKey(key(new Date()));
+    if(!sp||mySubFor(smk))return;
+    run(DB.requestSub({uid:ui.user.uid,email:ui.user.email,name:(ui.name||ui.user.displayName||'').trim(),plan:sp.id,cuts:sp.cuts,price:sp.price,month:smk,status:'pending'}),
+      'Plan pedido. Págalo en la barbería y lo activo.');
+    return;
+  }
+  if(act==='subpay'){run(DB.paySub(id,key(new Date())),'Plan cobrado y activado.');return}
+  if(act==='subdel'){run(DB.delSub(id),'Plan quitado.');return}
 });
+function cajaFail(){return ui.cajaErr?'No se pudo guardar: falta activar la caja en Firebase (mira REGLAS-FIREBASE.md).':undefined}
 app.addEventListener('input',function(e){
   if(e.target.id==='f-name'){ui.name=e.target.value;updateCta()}
   else if(e.target.id==='f-phone'){ui.phone=e.target.value;updateCta()}
@@ -871,6 +1263,7 @@ app.addEventListener('input',function(e){
 app.addEventListener('change',function(e){
   if(e.target.id==='a-date'&&$('a-time'))$('a-time').innerHTML=timeOptions(e.target.value,false);
   if(e.target.id==='b-date'&&$('b-time'))$('b-time').innerHTML=timeOptions(e.target.value,true);
+  if(e.target.id==='c-type'&&e.target.value==='corte'&&$('c-amount')&&!$('c-amount').value)$('c-amount').value=String(priceOn($('c-date').value||key(new Date())));
   if(e.target.id==='f-rep'){
     ui.rep=Number(e.target.value);
     var z=$('z-rep');if(z)z.innerHTML=repInner();
